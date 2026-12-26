@@ -1,0 +1,18 @@
+# Private: signing keys and passwords
+*.keystore
+*.jks
+*.p12
+keystore.properties
+local.properties
+.env*
+
+# Built files and downloaded tools
+.toolchain/
+.build/
+build/
+dist/
+.gradle/
+.kotlin/
+__pycache__/
+from-project.txt
+.DS_Store
