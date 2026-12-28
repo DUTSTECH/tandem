@@ -69,7 +69,11 @@ import UserNotifications
         let advertise = true
         #endif
         wifiListener = WiFiListener(port: advertise ? WiFiListener.preferredPort : 47899, advertise: advertise, stateChanged: { p in Task { @MainActor in self.port = p } }) { [weak self] s in self?.admit(s, bluetooth: false) }
+        #if TESTHOOKS
+        if TestHooks.driven { wifiListener.start() }
+        #else
         wifiListener.start()
+        #endif
         if advertise { bluetoothListener = BluetoothListener(stateChanged: { s in Task { @MainActor in self.bluetoothState = s } }) { [weak self] s in self?.admit(s, bluetooth: true) } }
         bluetoothListener?.use(key: secrets.key(for: .link))
         if let b = bluetoothListener {

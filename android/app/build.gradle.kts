@@ -4,6 +4,9 @@ plugins { id("com.android.application") }
 
 val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 
+// The same version as the Mac app: one more for every commit.
+val version = providers.exec { workingDir(rootDir.parentFile); commandLine("./version.sh") }.standardOutput.asText.get().trim().split(" ")
+
 android {
     namespace = "app.tandem"
     compileSdk = 37
@@ -12,8 +15,8 @@ android {
         applicationId = "app.tandem"
         minSdk = 34
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = version[1].toInt()
+        versionName = version[0]
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

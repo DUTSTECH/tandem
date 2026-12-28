@@ -1,0 +1,17 @@
+#!/bin/zsh
+# Removes the app, its key, its settings and its permissions. Keeps received files.
+. "${0:a:h}/quit.zsh"
+quit_app
+for app in ${(f)"$(copies)"}; do
+  # The app takes itself out of the login items and deletes its settings, because macOS lets nobody else into its folder.
+  # Versions before 1.5 cannot do that, so they are first replaced with the copy that came with this uninstaller.
+  (( $(/usr/bin/defaults read "$app/Contents/Info.plist" CFBundleVersion) >= 6 )) || /usr/bin/ditto "${0:a:h}/app/Contents" "$app/Contents"
+  "$app/Contents/MacOS/Tandem" --clean-up & p=$!
+  for i in {1..50}; do kill -0 $p 2>/dev/null || break; sleep 0.1; done; kill -KILL $p 2>/dev/null
+done
+/usr/bin/tccutil reset All "@ID@"
+for app in ${(f)"$(copies)"}; do $LSREGISTER -u "$app"; /bin/rm -rf "$app"; done
+while /usr/bin/security delete-generic-password -s "@ID@" >/dev/null 2>&1; do :; done
+/usr/sbin/pkgutil --volume "$HOME" --forget "@ID@.pkg" >/dev/null 2>&1
+if [[ -n "$(copies)" ]]; then echo "Could not remove: $(copies)"; exit 1; fi
+exit 0

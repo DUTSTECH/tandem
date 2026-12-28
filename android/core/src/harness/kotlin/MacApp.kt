@@ -47,7 +47,7 @@ fun app(path: String) {
     check("sandbox blocks reading other files", other.canRead() && m.until("READ") == "READ blocked"); m.last = ""
 
     m.stop(); m = MacApp(path); m.until("STATE", "paired=true"); while (Regex("port=[1-9]").find(m.last) == null) { m.last = ""; m.until("STATE") ?: break }
-    check("key survives a restart through the keychain", "paired=true" in m.last, m.last)
+    check("key survives a restart", "paired=true" in m.last, m.last)
     val p2 = Phone(); s = Session(Handshake.initiate(tap(), Handshake.LINK, key).channel, false, p2); thread(isDaemon = true) { s.run("OnePlus 12") }
     check("phone reconnects without pairing again", m.until("wifi=true") != null)
     m.say("unpair"); check("unpairing tells the phone", p2.unpaired.poll(5, TimeUnit.SECONDS) != null); m.until("paired=false")

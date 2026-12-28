@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CryptoKit
+import ServiceManagement
 import SwiftUI
 import TandemCore
 
@@ -52,8 +53,37 @@ private final class BoxController: NSViewController {
     private var pinned = false    // opened by the user, so it stays until they close it
     private var dropped = false
     private var dragTimer: Timer?
+    private var stopSignal: DispatchSourceSignal?
+
+    /// The uninstaller runs this just before it removes the app: leaves the login items and deletes the app's own settings.
+    private static func cleanUp() {
+        try? SMAppService.mainApp.unregister()
+        let id = Bundle.main.bundleIdentifier ?? "", home = URL(filePath: NSHomeDirectory())
+        UserDefaults.standard.removePersistentDomain(forName: id)   // not by deleting the file, which macOS may write again
+        UserDefaults.standard.synchronize()
+        guard !id.isEmpty, home.path.hasSuffix("/Library/Containers/\(id)/Data") else { return }   // only ever inside the sandbox
+        for name in ["Library/Application Support", "Library/Caches", "Library/HTTPStorages", "Library/Saved Application State", "tmp"] {
+            let folder = home.appending(path: name)
+            guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { continue }
+            for item in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: item) }
+        }
+    }
 
     static func main() {
+        if CommandLine.arguments.contains("--clean-up") { cleanUp(); exit(0) }
+        #if TESTHOOKS
+        // For test-installer.sh: a setting, and a link in this app's own folder to a file elsewhere, which cleaning up must not follow.
+        let link = FileManager.default.temporaryDirectory.appending(path: "link").path
+        if let i = CommandLine.arguments.firstIndex(of: "--mark") {
+            UserDefaults.standard.set("marked", forKey: "mark"); UserDefaults.standard.synchronize()
+            try? FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: CommandLine.arguments[i + 1]); exit(0)
+        }
+        if CommandLine.arguments.contains("--marks") {
+            print("\(UserDefaults.standard.string(forKey: "mark") ?? "no setting"), \((try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == nil ? "no link" : "link")"); exit(0)
+        }
+        if CommandLine.arguments.contains("--login-item-on") { try? SMAppService.mainApp.register() }
+        if CommandLine.arguments.contains(where: { $0.hasPrefix("--login-item") }) { print("login item \(SMAppService.mainApp.status == .enabled ? "on" : "off")"); exit(0) }
+        #endif
         let app = NSApplication.shared, d = AppDelegate()
         app.delegate = d
         app.setActivationPolicy(.accessory)
@@ -83,6 +113,11 @@ private final class BoxController: NSViewController {
         NotificationCenter.default.addObserver(forName: .showPopover, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.show() }
         }
+        // Quit properly when asked by a signal too, so that the Bluetooth channel is given back.
+        signal(SIGTERM, SIG_IGN)
+        stopSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        stopSignal?.setEventHandler { NSApp.terminate(nil) }
+        stopSignal?.resume()
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
         model.start()
@@ -197,7 +232,11 @@ private final class TestDrag: NSObject, NSDraggingInfo {
 
 /// Drives a test build over stdin. Compiled only by `build-app.sh test`, never into the real app.
 @MainActor enum TestHooks {
+    /// False when opened like a normal app, as the installer does: then it just stays open.
+    static let driven: Bool = { var s = stat(); return fstat(0, &s) == 0 && s.st_mode & S_IFMT == S_IFIFO }()
+
     static func start(_ m: Model, _ app: AppDelegate) {
+        guard driven else { return }
         setvbuf(stdout, nil, _IOLBF, 0)
         var last = ""
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in MainActor.assumeIsolated {

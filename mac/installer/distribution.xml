@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+<title>@TITLE@</title>
+<welcome file="@KIND@-welcome.html"/><conclusion file="@KIND@-done.html"/>
+<!-- Only this user's own folders, so no administrator rights. -->
+<domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+<options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+<allowed-os-versions><os-version min="26.0"/></allowed-os-versions>
+<choices-outline><line choice="tandem"/></choices-outline>
+<choice id="tandem"><pkg-ref id="@PKG@"/></choice>
+<pkg-ref id="@PKG@" version="@VERSION@">part.pkg</pkg-ref>
+</installer-gui-script>

@@ -1,0 +1,19 @@
+#!/bin/zsh
+# Pairing and settings are kept outside the app, so an update keeps them.
+. "${0:a:h}/quit.zsh"
+app="$HOME/Applications/@NAME@.app"; shared="/Applications/@NAME@.app"; aside="$HOME/Applications/.@NAME@ old"
+/usr/bin/codesign --verify --strict "$app" || { echo "The installed app is damaged."; exit 1; }
+# Keep it in the main Applications folder: security apps, the firewall and the login items remember an app by where it is.
+# An older copy keeps its folder and only its contents are replaced, or macOS would forget that it opens at login.
+# Someone who may not change that folder, or has a different app there with this name, keeps it in their own Applications folder.
+if copies | /usr/bin/grep -qxF "$shared"; then
+  [[ -d "$aside" ]] && /bin/rm -rf "$HOME/Applications/.@NAME@ old"
+  if /bin/mv "$shared/Contents" "$aside"; then
+    if /bin/mv "$app/Contents" "$shared/Contents"; then /bin/rm -rf "$HOME/Applications/.@NAME@ old"; $LSREGISTER -u "$app" >/dev/null 2>&1; /bin/rmdir "$app"; app="$shared"
+    else /bin/mv "$aside" "$shared/Contents"; fi
+  fi
+  [[ "$app" != "$shared" ]] && echo "Please move $shared to the Trash. The new copy is $app."
+elif [[ ! -e "$shared" ]] && /bin/mv "$app" "$shared"; then $LSREGISTER -u "$app" >/dev/null 2>&1; app="$shared"; fi
+$LSREGISTER -f "$app"
+/usr/bin/open "$app"
+exit 0

@@ -49,7 +49,7 @@ MAIN = f"{PKG}/app.tandem.MainActivity"
 def home(): sh(f"am start -W -n {MAIN} >/dev/null"); time.sleep(0.3)
 
 
-S = TMP; APK_OLD = "dist/Tandem-1.2.apk"; APK = "android/app/build/outputs/apk/release/app-release.apk"
+S = TMP; APK_OLD = "dist/Tandem-1.2.apk"; APK = max(pathlib.Path("dist").glob("Tandem-Android-*.apk"), key=os.path.getmtime); NEW = APK.stem.split("-")[-1]
 adb("emu", "kill"); time.sleep(4)
 m = Mac(); m.until(r"port=[1-9]")
 if "paired=true" in m.last: m.say("unpair"); m.until("paired=false")
@@ -74,8 +74,8 @@ if check("release build reads the Mac's QR code with the camera", bool(code), ui
     m.say("make rel.bin 100000000"); h = m.until("^MADE", fresh=True)[5:]; t = time.time(); ok = m.until("rel.bin:done", secs=40)
     check(f"100 MB file arrives intact ({100/(time.time()-t):.0f} MB/s in the emulator)", bool(ok) and sh("sha256sum /sdcard/Download/Tandem/rel.bin").split()[:1] == [h], m.last); sh("rm -f /sdcard/Download/Tandem/rel.bin")
     check("release build cannot be inspected with debug tools", "not debuggable" in subprocess.run(["adb", "shell", f"run-as {PKG} ls"], capture_output=True, text=True).stderr)
-    print("     ", adb("install", "-r", APK).split()[-1:]); m.until("wifi=false", secs=8, fresh=True)
-    check("updating 1.1 to 1.2 keeps the pairing and reconnects", m.until("wifi=true", secs=30) is not None and "versionName=1.2" in sh(f"dumpsys package {PKG}"), m.last)
+    print("     ", adb("install", "-r", str(APK)).split()[-1:]); m.until("wifi=false", secs=8, fresh=True)
+    check(f"updating 1.2 to {NEW} keeps the pairing and reconnects", m.until("wifi=true", secs=30) is not None and f"versionName={NEW}" in sh(f"dumpsys package {PKG}"), m.last)
     adb("reboot"); time.sleep(3); subprocess.run(["adb", "wait-for-device"]); m.until("wifi=false", secs=5, fresh=True)
     end = time.time() + 70; seen = False
     while time.time() < end and not seen: seen = "Connected by Wi-Fi" in sh("dumpsys notification --noredact | grep -A3 android.text"); time.sleep(1)

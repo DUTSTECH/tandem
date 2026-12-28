@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Publishes a release of both apps after every commit on main. Turn on once with: git config core.hooksPath .githooks
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX; cd "${0:a:h:h}"
+[[ -n $TANDEM_NO_RELEASE || "$(git branch --show-current)" != main || -d .git/rebase-merge || -d .git/rebase-apply ]] && exit 0
+./release.sh || echo "The commit is safe. Fix the problem, then run ./release.sh again."

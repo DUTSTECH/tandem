@@ -16,3 +16,10 @@ dist/
 __pycache__/
 from-project.txt
 .DS_Store
+
+# The Mac signing certificate. signing.sha1 is public.
+*.keychain-db
+signing.password
+
+# macOS lock files next to the signing keychain.
+mac/.fl*

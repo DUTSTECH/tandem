@@ -125,10 +125,24 @@ An unknown type or malformed body closes the link.
 - `tandem-peer wifi-listener`, `wifi-announce` and `channel-slot`: the Mac's listener, Bonjour name and Bluetooth channel rules.
 - `e2e.py`: the Android app in an Android 17 emulator against the sandboxed Mac app.
 - `drop_test.py`: the box under the menu bar icon, and dropping files on it.
+- `mac/test-installer.sh`: real installs, updates and uninstalls, with a separate test app.
 - `vpn_test.py`: the Android app while another app runs a VPN.
 - `release_test.py`: the release build, paired by scanning the Mac's QR code with the emulator's camera.
+
+Test copies keep their throwaway key in a file, so no test touches the Mac's keychain. That leaves the real keychain code in
+`KeyStore.swift` without an automatic test. After changing it, pair, update and unpair by hand.
 
 Test hooks exist only in `build-app.sh test` and in Android debug builds, never in the installed apps.
 
 These all connect from the Mac itself. macOS treats connections from another device differently, so Wi-Fi changes also need a
 test with a real phone: check `/usr/bin/log show --predicate 'process == "Tandem"'` for `Operation not permitted`.
+
+## Releases
+
+- The Mac app is signed with a self-made certificate whose only name is "Tandem", the same one each time. The phone app has its own
+  key, and phones refuse an update signed with any other. Both keys stay on the developer's Mac, and never go to GitHub.
+- Apple has not checked the Mac app, and the installer itself is not signed. A download is as safe as the GitHub account it comes
+  from. `update.sh` also checks the app's signature before it installs.
+- Mac updates run as the user, never as an administrator. The installer waits for Tandem to quit and never forces it: closing an app
+  while macOS asks about its key can crash the keychain service and lock the keychain.
+- `check-private.py` keeps names, email addresses and home folder paths out of the project, its history and the built files.
