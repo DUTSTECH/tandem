@@ -3,6 +3,7 @@ package app.tandem
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -11,6 +12,7 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
@@ -57,6 +59,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); handle(i) }
     private fun handle(i: Intent) {
         if (i.action == PICK && Link.store.isPaired) pick()
+        if (i.action == PICK_PHOTOS && Link.store.isPaired) pickPhotos()
         // Test builds only. Release builds remove these lines.
         if (BuildConfig.DEBUG) i.getStringExtra("pair")?.let(::pair)
         if (BuildConfig.DEBUG && i.hasExtra("probe")) android.util.Log.i("TandemProbe", "refresh " + try { android.bluetooth.BluetoothGatt::class.java.getMethod("refresh"); "available" } catch (e: Exception) { "missing" })
@@ -108,6 +111,14 @@ class MainActivity : Activity() {
     private fun cancelPairing() { attempt++; channel?.close(); pairing = Pairing.None; draw() }
 
     // Files
+
+    /** Android's own photo picker. Tandem only gets the photos that are chosen, so it needs no permission. */
+    private fun pickPhotos() {
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit()), FILES)
+        } catch (_: ActivityNotFoundException) { pick() }
+    }
 
     private fun pick() {
         @Suppress("DEPRECATION")
@@ -168,7 +179,8 @@ class MainActivity : Activity() {
             if (Link.bluetooth == null && Link.connector.bluetoothNote.isNotEmpty()) { space(8); text("Bluetooth: ${Link.connector.bluetoothNote}", 14f, R.color.quiet) }
             space(20)
             if (!Link.isConnected) { button("Try again now") { LinkService.start(context); Link.nudge(); Link.say("Looking for your Mac") }; space(10) }
-            button("Send files") { pick() }; space(10)
+            button("Send photos") { pickPhotos() }; space(10)
+            button("Send files", primary = false) { pick() }; space(10)
             button("Send clipboard", primary = false) { startActivity(Intent(context, ClipboardActivity::class.java)) }
         }
         if (Link.transfers.isNotEmpty()) {
@@ -244,5 +256,5 @@ class MainActivity : Activity() {
             setOnClickListener { click() }
         }
 
-    companion object { const val PICK = "app.tandem.PICK"; private const val SCAN = 1; private const val FILES = 2 }
+    companion object { const val PICK = "app.tandem.PICK"; const val PICK_PHOTOS = "app.tandem.PICK_PHOTOS"; private const val SCAN = 1; private const val FILES = 2 }
 }

@@ -59,7 +59,7 @@ def expand():
 MAIN = f"{PKG}/app.tandem.MainActivity"
 def home(): sh(f"am start -W -n {MAIN} >/dev/null"); time.sleep(0.3)
 
-adb("logcat", "-c"); sh(f"am force-stop {PKG}"); m = Mac(); m.until(r"port=[1-9]")
+adb("logcat", "-c"); sh("cmd statusbar collapse"); sh(f"am force-stop {PKG}"); m = Mac(); m.until(r"port=[1-9]")
 if "paired=true" in m.last: m.say("unpair"); m.until("paired=false")
 shot(m, "welcome"); m.say("pair"); m.until("tandem://pair"); keep = m.last; shot(m, "qr"); m.last = keep; uri = re.search(r'tandem://[^"]+', m.until("tandem://pair")).group(0); port = re.search(r"port=(\d+)", m.last).group(1)
 uri = re.sub(r"&h=.*", f"&h=10.0.2.2:{port}", uri)
@@ -99,6 +99,26 @@ if "quick" not in sys.argv:
     if "documentsui" not in ui(): print("      picker not open")
     if not wait_ui(re.escape(f"{tag}.bin"), 4): press("Show roots"); press("Downloads")
     m.say("take none"); m.until("^TOOK", fresh=True); m.last = ""; press(re.escape(f"{tag}.bin")); arrived("the app's own file picker works")
+    # Two photos through Android's photo picker, compared byte for byte. The picker gives them names of its own.
+    want2 = set()
+    for i, side in enumerate((300, 340)):
+        f = f"{TMP}/{tag}-{i}.jpg"; subprocess.run(["sips", "-s", "format", "jpeg", "-z", str(side), str(side), "mac/.build/Tandem.iconset/icon_512x512.png", "--out", f], capture_output=True, check=True)
+        want2.add(hashlib.sha256(open(f, "rb").read()).hexdigest()); p = f"/sdcard/Pictures/{tag}-{i}.jpg"; adb("push", f, p); sh(f"content call --uri content://media --method scan_file --arg {p}")
+    ids = [r for r in re.findall(r"_id=(\d+), _display_name=(\S+)", sh("content query --uri content://media/external/images/media --projection _id:_display_name")) if r[1].startswith(tag)]
+    def photos(open_picker, name):
+        cell = r'content-desc="Photo taken[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"'
+        time.sleep(0.5); open_picker(); wait_ui(cell, 10); time.sleep(1)
+        for i in (0, -1):   # a chosen photo gets another label, so the last match is always the other one
+            c = re.findall(cell, ui())
+            if c: a, b, c, d = map(int, c[i]); sh(f"input tap {(a+c)//2} {(b+d)//2}"); time.sleep(1)
+        subprocess.run(f"adb exec-out screencap -p > {TMP}/photos.png", shell=True)
+        press(r"Add.*|Done.*"); time.sleep(3); got = set()
+        for n, _ in ids: m.say(f"take {n}.jpg"); l = m.until("^TOOK", fresh=True); got.add((l or "TOOK none").split()[1])
+        check(name, len(ids) == 2 and got == want2, f"{ids} {got}")
+    home(); photos(lambda: press("Send photos"), "photos from the photo picker arrive intact")
+    def from_notification(): sh("input keyevent KEYCODE_HOME"); sh("cmd statusbar expand-notifications"); time.sleep(1); expand(); press("Send photos")
+    photos(from_notification, "the notification's photo button works")
+    for i in range(2): sh(f"rm /sdcard/Pictures/{tag}-{i}.jpg; content call --uri content://media --method scan_file --arg /sdcard/Pictures/{tag}-{i}.jpg")
     m.say("copy " + b64("via notification")); time.sleep(1.5); sh("input keyevent KEYCODE_HOME"); m.say("copy " + b64("")); sh("cmd statusbar expand-notifications"); time.sleep(1); expand(); press("Send clipboard")
     check("the notification button sends the phone's clipboard", paste(m, "via notification"))
     sh(f"rm {src}")
@@ -117,7 +137,7 @@ sh("cmd statusbar collapse"); home(); sh("cmd wifi set-wifi-enabled disabled"); 
 check("still not connected over mobile data", "Not connected" in ui())
 m.say("copy " + b64("copied while offline")); time.sleep(0.5)
 sh("cmd wifi set-wifi-enabled enabled"); check("reconnects when Wi-Fi returns", wait_ui("Connected by Wi-Fi", 40) is not None)
-time.sleep(1); m.say("copy " + b64("")); time.sleep(0.8); press("Send clipboard"); check("text copied while apart arrives after reconnecting", paste(m, "copied while offline"))
+time.sleep(1); m.say("copy " + b64("")); time.sleep(0.8); press("Send clipboard"); subprocess.run(f"adb exec-out screencap -p > {TMP}/apart.png", shell=True); check("text copied while apart arrives after reconnecting", paste(m, "copied while offline"))
 sh(f"am start -n {MAIN} --ez probe true"); time.sleep(1); check("Android lets Tandem clear remembered Bluetooth services", "refresh available" in adb("logcat", "-d", "-s", "TandemProbe"), adb("logcat", "-d", "-s", "TandemProbe"))
 m.p.kill(); check("phone says why it cannot connect, and offers to try again", (x := wait_ui("Wi-Fi: Your Mac", 25)) is not None and "Try again now" in x and "Bluetooth: " in x)
 subprocess.run(f"adb exec-out screencap -p > {TMP}/why.png", shell=True)

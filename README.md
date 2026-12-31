@@ -22,7 +22,8 @@ To stop the Mac asking about copied text, open System Settings > Privacy & Secur
 | Mac text to phone | Copy it. It arrives by itself. |
 | Phone text to Mac | Select it and choose Copy to Mac, or copy it and tap Send clipboard in the notification or the Quick Settings tile. |
 | Mac files to phone | Click the menu bar icon and drop them on the box, drop them on the icon itself, or right-click > Services > Send to Phone with Tandem. |
-| Phone files to Mac | Share > Send to Mac. |
+| Phone photos to Mac | Send photos in Tandem or its notification, or Share > Send to Mac. |
+| Other phone files to Mac | Send files in Tandem or its notification, or Share > Send to Mac. |
 
 Files arrive in Downloads on the Mac and Downloads/Tandem on the phone. Files over 2 MB need Wi-Fi.
 

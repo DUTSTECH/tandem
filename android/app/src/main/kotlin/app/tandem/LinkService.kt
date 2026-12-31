@@ -69,6 +69,7 @@ class LinkService : Service() {
         return Notification.Builder(this, "link").setSmallIcon(R.drawable.ic_link).setContentTitle(Link.store.macName).setContentText(shown)
             .setOngoing(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE).setContentIntent(open(MainActivity::class.java, 1))
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_link), "Send clipboard", open(ClipboardActivity::class.java, 2)).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_link), "Send photos", open(MainActivity::class.java, 4) { action = MainActivity.PICK_PHOTOS }).build())
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_link), "Send files", open(MainActivity::class.java, 3) { action = MainActivity.PICK }).build())
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE).build()
     }
